@@ -57,5 +57,22 @@ mvn deploy -DskipTests -s settings.xml
                 }
             }
         }
+        stage('Docker Build') {
+            steps {
+                sh 'docker build -t feryel177/eventsproject:1.0.0 .'
+            }
+        }
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                                  usernameVariable: 'DH_USER',
+                                                  passwordVariable: 'DH_PASS')]) {
+                    sh '''
+echo $DH_PASS | docker login -u $DH_USER --password-stdin
+docker push feryel177/eventsproject:1.0.0
+'''
+                }
+            }
+        }
     }
 }
