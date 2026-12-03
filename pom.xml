@@ -18,6 +18,12 @@
         <developerConnection>scm:svn:https://somerepository.com/svn_repo/trunk</developerConnection>
         <url>http://somerepository.com/view.cgi</url>
     </scm>
+    <distributionManagement>
+        <snapshotRepository>
+            <id>nexus</id>
+            <url>http://nexus:8081/repository/events-snapshots/</url>
+        </snapshotRepository>
+    </distributionManagement>
     <properties>
         <java.version>1.8</java.version>
         <lombok.version>1.18.30</lombok.version>
