@@ -31,3 +31,5 @@ build/
 
 ### VS Code ###
 .vscode/
+jenkins_backup.tar.gz
+settings.xml
