@@ -31,7 +31,7 @@ pipeline {
         stage('MVN SonarQube') {
             steps {
                 withSonarQubeEnv('SonarQube') {
-                    sh 'mvn sonar:sonar -Dsonar.projectKey=eventsProject -Dsonar.projectName=eventsProject'
+                    sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:3.9.1.2184:sonar -Dsonar.projectKey=eventsProject -Dsonar.projectName=eventsProject'
                 }
             }
         }
