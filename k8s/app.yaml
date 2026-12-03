@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eventsproject
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: eventsproject
+  template:
+    metadata:
+      labels:
+        app: eventsproject
+    spec:
+      containers:
+        - name: eventsproject
+          image: feryel177/eventsproject:1.0.0
+          ports:
+            - containerPort: 8089
+          env:
+            - name: SERVER_PORT
+              value: "8089"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql:3306/eventsdb?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+            - name: SPRING_DATASOURCE_USERNAME
+              value: root
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_ROOT_PASSWORD
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              value: update
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eventsproject-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: eventsproject
+  ports:
+    - port: 80
+      targetPort: 8089

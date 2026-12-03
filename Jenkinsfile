@@ -1,9 +1,13 @@
 pipeline {
     agent any
+
     parameters {
         booleanParam(name: 'DEPLOY_AWS',
                      defaultValue: false,
-                     description: 'Cocher pour déployer sur AWS (Terraform + Kubernetes)')
+                     description: 'Cocher pour lancer la partie AWS (Terraform + Kubernetes)')
+        choice(name: 'TF_ACTION',
+               choices: ['apply', 'destroy'],
+               description: 'apply = creer et deployer sur AWS / destroy = tout supprimer sur AWS')
     }
 
     tools {
@@ -40,6 +44,7 @@ pipeline {
                 }
             }
         }
+
         stage('Publish to Nexus') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'nexus-creds',
@@ -58,15 +63,18 @@ cat > settings.xml <<EOF
 </settings>
 EOF
 mvn deploy -DskipTests -s settings.xml
+rm -f settings.xml
 '''
                 }
             }
         }
+
         stage('Docker Build') {
             steps {
                 sh 'docker build -t feryel177/eventsproject:1.0.0 .'
             }
         }
+
         stage('Docker Push') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
@@ -79,11 +87,91 @@ docker push feryel177/eventsproject:1.0.0
                 }
             }
         }
+
         stage('Test AWS Credentials') {
             when { expression { params.DEPLOY_AWS } }
             steps {
-                echo 'Ici : vérification des credentials AWS'
+                runWithAwsCreds {
+                    sh 'aws sts get-caller-identity'
+                }
             }
+        }
+
+        stage('Setup Terraform') {
+            when { expression { params.DEPLOY_AWS && params.TF_ACTION == 'apply' } }
+            steps {
+                runWithAwsCreds {
+                    sh '''
+mkdir -p /var/jenkins_home/terraform-state
+cd terraform
+terraform init -input=false
+terraform apply -auto-approve -input=false -state=/var/jenkins_home/terraform-state/terraform.tfstate
+'''
+                }
+            }
+        }
+
+        stage('Update Kubeconfig') {
+            when { expression { params.DEPLOY_AWS && params.TF_ACTION == 'apply' } }
+            steps {
+                runWithAwsCreds {
+                    sh '''
+aws eks update-kubeconfig --name events-cluster --region us-east-1
+kubectl get nodes
+'''
+                }
+            }
+        }
+
+        stage('Deploy to AWS Kubernetes') {
+            when { expression { params.DEPLOY_AWS && params.TF_ACTION == 'apply' } }
+            steps {
+                runWithAwsCreds {
+                    sh '''
+kubectl apply -f k8s/mysql.yaml
+kubectl rollout status deployment/mysql --timeout=180s
+sleep 30
+kubectl apply -f k8s/app.yaml
+kubectl rollout status deployment/eventsproject --timeout=300s
+for i in $(seq 1 30); do
+  HOST=$(kubectl get svc eventsproject-service -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+  [ -n "$HOST" ] && break
+  sleep 10
+done
+kubectl get pods,svc,deploy
+echo "URL : http://$HOST/events/event/getLogs/2020-01-01/2030-12-31"
+'''
+                }
+            }
+        }
+
+        stage('Destroy AWS') {
+            when { expression { params.DEPLOY_AWS && params.TF_ACTION == 'destroy' } }
+            steps {
+                runWithAwsCreds {
+                    sh '''
+aws eks update-kubeconfig --name events-cluster --region us-east-1 || true
+kubectl delete -f k8s/app.yaml --ignore-not-found --timeout=180s || true
+kubectl delete -f k8s/mysql.yaml --ignore-not-found --timeout=120s || true
+sleep 30
+cd terraform
+terraform init -input=false
+terraform destroy -auto-approve -input=false -state=/var/jenkins_home/terraform-state/terraform.tfstate
+'''
+                }
+            }
+        }
+    }
+}
+
+def runWithAwsCreds(Closure body) {
+    withCredentials([
+        string(credentialsId: 'aws-access-key',    variable: 'AWS_ACCESS_KEY_ID'),
+        string(credentialsId: 'aws-secret-key',    variable: 'AWS_SECRET_ACCESS_KEY'),
+        string(credentialsId: 'aws-session-token', variable: 'AWS_SESSION_TOKEN')
+    ]) {
+        withEnv(['AWS_DEFAULT_REGION=us-east-1', "KUBECONFIG=${env.WORKSPACE}/kubeconfig"]) {
+            body()
         }
     }
 }
