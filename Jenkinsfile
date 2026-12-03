@@ -162,6 +162,18 @@ terraform destroy -auto-approve -input=false -state=/var/jenkins_home/terraform-
             }
         }
     }
+    post {
+        success {
+            mail to: 'bellazregferyel@gmail.com',
+                 subject: "SUCCESS : ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                 body: "Le build a reussi.\nDetails : ${env.BUILD_URL}"
+        }
+        failure {
+            mail to: 'bellazregferyel@gmail.com',
+                 subject: "ECHEC : ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                 body: "Le build a echoue.\nDetails : ${env.BUILD_URL}console"
+        }
+    }
 }
 
 def runWithAwsCreds(Closure body) {
