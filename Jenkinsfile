@@ -27,5 +27,13 @@ pipeline {
                 always { junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml' }
             }
         }
+
+        stage('MVN SonarQube') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh 'mvn sonar:sonar -Dsonar.projectKey=eventsProject -Dsonar.projectName=eventsProject'
+                }
+            }
+        }
     }
 }
