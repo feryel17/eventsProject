@@ -1,5 +1,10 @@
 pipeline {
     agent any
+    parameters {
+        booleanParam(name: 'DEPLOY_AWS',
+                     defaultValue: false,
+                     description: 'Cocher pour déployer sur AWS (Terraform + Kubernetes)')
+    }
 
     tools {
         maven 'M2_HOME'
@@ -72,6 +77,12 @@ echo $DH_PASS | docker login -u $DH_USER --password-stdin
 docker push feryel177/eventsproject:1.0.0
 '''
                 }
+            }
+        }
+        stage('Test AWS Credentials') {
+            when { expression { params.DEPLOY_AWS } }
+            steps {
+                echo 'Ici : vérification des credentials AWS'
             }
         }
     }
