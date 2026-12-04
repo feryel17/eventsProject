@@ -19,6 +19,10 @@
         <url>http://somerepository.com/view.cgi</url>
     </scm>
     <distributionManagement>
+        <repository>
+            <id>nexus</id>
+            <url>http://nexus:8081/repository/events-releases/</url>
+        </repository>
         <snapshotRepository>
             <id>nexus</id>
             <url>http://nexus:8081/repository/events-snapshots/</url>
