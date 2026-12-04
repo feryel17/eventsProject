@@ -87,6 +87,30 @@ docker push feryel177/eventsproject:1.0.0
                 }
             }
         }
+        stage('Publish Release to Nexus') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'nexus-creds',
+                                                  usernameVariable: 'NEXUS_USER',
+                                                  passwordVariable: 'NEXUS_PASS')]) {
+                    sh '''
+mvn org.codehaus.mojo:versions-maven-plugin:2.16.2:set -DnewVersion=1.0.0 -DgenerateBackupPoms=false
+cat > settings.xml <<EOF
+<settings>
+  <servers>
+    <server>
+      <id>nexus</id>
+      <username>${NEXUS_USER}</username>
+      <password>${NEXUS_PASS}</password>
+    </server>
+  </servers>
+</settings>
+EOF
+mvn deploy -DskipTests -s settings.xml
+rm -f settings.xml
+'''
+                }
+            }
+        }
 
         stage('Test AWS Credentials') {
             when { expression { params.DEPLOY_AWS } }
