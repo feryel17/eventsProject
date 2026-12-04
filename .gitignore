@@ -34,7 +34,8 @@ build/
 jenkins_backup.tar.gz
 settings.xml
 
-Add-Content .gitignore "terraform/.terraform/"
-Add-Content .gitignore "*.tfstate"
-Add-Content .gitignore "*.tfstate.backup"
+terraform/.terraform/
+*.tfstate
+*.tfstate.backup
 terraform/.terraform.lock.hcl
+
